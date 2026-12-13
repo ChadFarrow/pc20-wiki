@@ -1,0 +1,35 @@
+name: build
+
+# The PR check: `npm test` and `npm run build` on every PR. Vercel builds only the production
+# branch (vercel.json git.deploymentEnabled, since 2026-12-13), so a PR gets no
+# Vercel check, and an agent's own merge needs a PR check (vibe-kit rule 7).
+# Tests and build need no env vars and no sibling repo (tested 2026-12-13). No secrets; the token can
+# only read. No branch filter, so a PR to any base gets the check.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: npm test + build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      # No install scripts: the build needs none (tested), and they are code
+      # from the registry.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run build

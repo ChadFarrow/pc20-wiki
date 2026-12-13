@@ -7,7 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `pc20-wiki` is a public reference for **Podcasting 2.0** — the namespace, the payments, and
 the plumbing underneath — built as a static site from the *PC 2.0 hivemind* Obsidian vault.
 Live at **https://pc20-wiki.vercel.app**; the repo is public and Vercel builds `main` on
-every push.
+every push, and no other branch (`vercel.json` `git.deploymentEnabled`; Chad, 2026-12-13: Vercel
+only hosts). A PR gets no preview; `.github/workflows/build.yml` runs `npm test` and `npm run build`
+on it. One branch's preview: add `"<branch>": true` on that branch only. Undo: delete the `git` block.
 
 A hand-rolled static site generator: ~3,100 lines of plain ESM Node scripts, two runtime
 dependencies (`js-yaml`, `marked`), no framework and no build step for the client. One
