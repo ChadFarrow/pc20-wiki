@@ -39,7 +39,9 @@ export function publishedNotes(notes) {
 export const noteUrl = (baseUrl, slug) => `${baseUrl}/notes/${slug}/`;
 
 function noteLine(note, baseUrl) {
-  const summary = summarise(note.plain);
+  // Longer than a meta description: an assistant reads the whole line, and the
+  // 180-character cut stopped four definitions mid-sentence.
+  const summary = summarise(note.plain, 320);
   const facts = [note.data.type, note.data.status].filter(Boolean).join(', ');
   return `- [${note.title}](${noteUrl(baseUrl, note.slug)}): ${summary}${facts ? ` (${facts})` : ''}`;
 }
@@ -68,37 +70,50 @@ export function renderLlmsTxt({ siteName, tagline, baseUrl, notes, pages, transc
           .join('\n')}`,
     );
 
+  // An episode the cue link can open: the newest one with a transcript file.
   const coverage = transcripts?.coverage;
+  const absent = new Set([
+    ...(coverage?.stubs ?? []),
+    ...(coverage?.duplicates ?? []),
+    ...(coverage?.collisions ?? []),
+    ...(coverage?.unpublished ?? []),
+  ]);
+  let sample = coverage?.newest ?? null;
+  while (sample !== null && sample > 0 && absent.has(sample)) sample -= 1;
+
   const api = transcripts
     ? `## Transcript search API
 
-The one dynamic part of the site. It returns JSON and needs no key.
-
-- [Search the transcripts](${baseUrl}/api/search/?q=podping): \`GET /api/search/?q=<words>\`. The query needs 3 or more letters or digits and is cut at 100 characters. Add \`&e=<episode>\` to search one episode and \`&from=<row>\` for the next page when \`truncated\` is true. Each item of \`results\` has \`e\` (episode), \`t\` (seconds into the audio), \`n\` (the cue's place in the episode), \`x\` (the caption text) and \`ranges\` (the matched characters). \`episodes\` counts the matches in each episode; \`facts\` gives each matched episode's date (\`d\`), title (\`t\`) and audio URL (\`a\`).
-- \`GET /api/search/?e=<episode>&cues=<from>-<to>\` returns the captions around a result, at most 100 cues.
-
-The transcripts are machine captions${
-        coverage?.episodes ? ` of ${coverage.episodes} episodes` : ''
-      }: they record that a word was said, and they mishear names. The notes are the curated source; cite a note over a caption.
-`
+- [Search the transcripts](${baseUrl}/api/search/?q=podping): \`GET /api/search/?q=<words>\` returns JSON and needs no key. The query needs 3 or more letters or digits and is cut at 100 characters. Add \`&e=<episode>\` to search one episode and \`&from=<row>\` for the next page when \`truncated\` is true. Each item of \`results\` has \`e\` (episode), \`t\` (seconds into the audio), \`n\` (the cue's place in the episode), \`x\` (the caption text) and \`ranges\` (the matched characters). \`episodes\` counts the matches in each episode; \`facts\` gives each matched episode's date (\`d\`), title (\`t\`) and audio URL (\`a\`).
+${
+        sample
+          ? `- [Read the captions around a result](${baseUrl}/api/search/?e=${sample}&cues=0-40): \`GET /api/search/?e=<episode>&cues=<from>-<to>\`, where \`<from>\` and \`<to>\` are \`n\` values and \`<to>\` is not included; at most 100 cues. Add \`&q=<words>\` to mark a query in \`ranges\`. \`lines\` holds the cues, each with \`n\`, \`t\`, \`x\` and \`ranges\`.\n`
+          : ''
+      }`
     : '';
 
-  return `# ${siteName}
+  // Said before the first H2, because an llmstxt.org section holds links only.
+  const captions = transcripts
+    ? `\nThe transcript search reads machine captions${
+        coverage?.episodes ? ` of ${coverage.episodes} episodes` : ''
+      }: they record that a word was said, and they mishear names. The notes are the curated source; cite a note over a caption.\n`
+    : '';
+
+  // Optional parts leave empty lines behind; one blank line between blocks.
+  const text = `# ${siteName}
 
 > ${tagline}
 
 The wiki covers the Podcasting 2.0 namespace tags, Value 4 Value payments over Lightning, Nostr, and the apps and services built on them. It is a static site built from an Obsidian vault, with ${listed.length} notes. A note's status is \`seed\` (an early draft), \`growing\` or \`evergreen\`; read a seed note as a starting point, not as the full story. Many notes end with a Sources section that links the primary documents; prefer those for exact tag names and values.
 
 A note page can also list the episodes of the Podcasting 2.0 podcast that discussed its subject, with a timestamp where one is known.
-
+${captions}
 The site is read-only. It has no accounts, no login, no signer and no payments. To act on what a note describes (a boost, a keysend payment, a Nostr event), use the person's own app, and never ask for a private key.
 
 - [All notes as one text file](${baseUrl}/llms-full.txt): the published text of every note, for one read.
 - [Source code](https://github.com/ChadFarrow/pc20-wiki): the build scripts and the mirrored notes, MIT licence.
 
-## Pages
-
-${pages.map((page) => `- [${page.title}](${baseUrl}${page.path}): ${page.about}`).join('\n')}
+${pages.length ? `## Pages\n\n${pages.map((page) => `- [${page.title}](${baseUrl}${page.path}): ${page.about}`).join('\n')}` : ''}
 
 ${sections.join('\n\n')}
 
@@ -109,6 +124,7 @@ ${api}
 - [Search index](${baseUrl}/data/search-index.json): JSON, one record per note with its title, type, tags, headings, summary and text.
 - [Link graph](${baseUrl}/data/graph.json): JSON, every note and every wikilink between notes.
 `;
+  return text.replace(/\n{3,}/g, '\n\n');
 }
 
 const WIKILINK = /\[\[([^\][|#]+)(?:#([^\][|]+))?(?:\|([^\][]+))?\]\]/g;

@@ -57,6 +57,21 @@ test('the API section appears only when the transcripts are built', () => {
   const text = renderLlmsTxt({ ...site, pages: [], transcripts: { coverage: { episodes: 12 } } });
   assert.match(text, /https:\/\/example\.test\/api\/search\/\?q=/);
   assert.match(text, /machine captions of 12 episodes/);
+  // The cue link opens the newest episode that has a transcript file.
+  const skip = renderLlmsTxt({
+    ...site,
+    pages: [],
+    transcripts: { coverage: { episodes: 12, newest: 12, stubs: [12], duplicates: [11] } },
+  });
+  assert.match(skip, /\/api\/search\/\?e=10&cues=0-40\)/);
+});
+
+test('optional parts leave no run of blank lines', () => {
+  for (const transcripts of [null, { coverage: { episodes: 3, newest: 3 } }]) {
+    for (const pages of [[], [{ path: '/', title: 'Home', about: 'home.' }]]) {
+      assert.doesNotMatch(renderLlmsTxt({ ...site, pages, transcripts }), /\n\n\n/);
+    }
+  }
 });
 
 test('a wikilink becomes a link to a written note and plain text for a stub', () => {

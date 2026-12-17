@@ -32,7 +32,7 @@ The site is four things layered:
 ```sh
 npm run build            # compile content/ → public/. This is what deploys.
 npm run build:strict     # warnings fatal (same as lint:notes)
-npm test                 # node --test — 308 tests, ~5s
+npm test                 # node --test — 309 tests, ~5s
 npm run serve            # http://127.0.0.1:8088
 npm run check:browser    # headless Chrome against the built site
 npm run sync             # mirror the vault into content/ (needs the vault)
