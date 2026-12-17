@@ -40,7 +40,10 @@ import {
   renderTimelinePage,
   renderTranscriptsPage,
   summarise,
+  SITE_NAME,
+  SITE_TAGLINE,
 } from './render.mjs';
+import { renderLlmsTxt, renderLlmsFull } from './llms-lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -355,16 +358,26 @@ async function main() {
     }),
   );
 
+  // The fixed pages, once: the sitemap and llms.txt are both written from this
+  // list, so a page the build stops making leaves both at the same time.
+  const pages = [
+    { path: '/', title: 'Home', about: 'the maps of content and every note.' },
+    ...(timeline
+      ? [{ path: '/timeline/', title: 'Timeline', about: "the show's history, milestone by milestone, each linked to its episode." }]
+      : []),
+    ...(transcripts
+      ? [{ path: '/transcripts/', title: 'Transcripts', about: 'search every caption of every episode; each result links to the moment in the audio.' }]
+      : []),
+    { path: '/graph/', title: 'Graph', about: 'every note and every link between notes, drawn as a graph.' },
+    { path: '/queue/', title: 'Writing queue', about: 'subjects the notes link to that have no note yet, then the notes that are still seeds.' },
+  ];
+
   await writeFile(
     join(OUT, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${[
-  '/',
-  '/queue/',
-  '/graph/',
-  ...(timeline ? ['/timeline/'] : []),
-  ...(transcripts ? ['/transcripts/'] : []),
+  ...pages.map((page) => page.path),
   ...graph.nodes.filter((node) => !node.stub).map((node) => `/notes/${node.slug}/`),
 ]
   .map((path) => `  <url><loc>${BASE_URL}${path}</loc></url>`)
@@ -372,6 +385,12 @@ ${[
 </urlset>
 `,
   );
+
+  // For AI assistants (llmstxt.org). Generated from the notes like the sitemap,
+  // so neither file can name a note the site does not publish.
+  const site = { siteName: SITE_NAME, tagline: SITE_TAGLINE, baseUrl: BASE_URL, notes };
+  await writeFile(join(OUT, 'llms.txt'), renderLlmsTxt({ ...site, pages, transcripts }));
+  await writeFile(join(OUT, 'llms-full.txt'), renderLlmsFull({ ...site, resolveLink }));
 
   await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${BASE_URL}/sitemap.xml\n`);
 
