@@ -32,7 +32,7 @@ The site is four things layered:
 ```sh
 npm run build            # compile content/ → public/. This is what deploys.
 npm run build:strict     # warnings fatal (same as lint:notes)
-npm test                 # node --test — 291 tests, ~5s
+npm test                 # node --test — 308 tests, ~5s
 npm run serve            # http://127.0.0.1:8088
 npm run check:browser    # headless Chrome against the built site
 npm run sync             # mirror the vault into content/ (needs the vault)
@@ -89,7 +89,8 @@ checkout, leaves the commit local and logs why. The fetch and the push each run 
 |---|---|
 | `scripts/wiki-lib.mjs` | frontmatter, slugs, wikilinks, the graph, `validateNote`, `adoption` |
 | `scripts/render.mjs` | every page, as template literals. No template engine |
-| `scripts/build.mjs` | orchestration: load → validate → render → search index → sitemap |
+| `scripts/build.mjs` | orchestration: load → validate → render → search index → sitemap → llms.txt |
+| `scripts/llms-lib.mjs` | `/llms.txt` and `/llms-full.txt` for AI assistants (llmstxt.org), built from the notes — see *llms.txt* |
 | `scripts/sync-lib.mjs` / `sync.mjs` | the vault mirror: allowlist, drift, deletions |
 | `scripts/source-lib.mjs` | shared by both generators: overridable paths, provenance, missing-source policy |
 | `scripts/mentions-lib.mjs` | the matching rules — the risky part of this repo |
@@ -545,12 +546,26 @@ cues counts as absent. The cost is one read per episode and one request per stub
 an existence test skipped a stub for ever, and eight episodes stayed out of the cache no matter
 how often the fetcher ran.
 
+## llms.txt
+
+The build writes `public/llms.txt` and `public/llms-full.txt` (llmstxt.org format) with the sitemap,
+and both are git-ignored like `public/index.html`. The note list (title, URL, first sentence, type,
+status) and the full text come from the same `notes` the site renders, so a note reaches them on the
+next publish and cannot drift. `publish: false` notes never reach `content/`; `publishedNotes` in
+`llms-lib.mjs` drops them a second time. The fixed pages come from the `pages` list in `build.mjs`,
+the one the sitemap uses.
+
+Two parts are hand-written: the prose in `renderLlmsTxt` and the *Transcript search API* section.
+**A change to a public page, a link form or the API's parameters updates `llms-lib.mjs` in the same
+PR.** `site.test.mjs` fails when the file names a page or file the build did not make, or misses a
+note. It cannot check the API text: read it against `api/search.js`.
+
 ## Conventions & gotchas
 
 - **`build.mjs` calls `await main()` at module scope.** It exports `loadNotes`, but importing
   it runs a build. `update-mentions.mjs` reads notes itself for this reason.
 - **A new generated output directory needs three edits**, not one: the `rm` cleanup list in
-  `build.mjs` (so a rename cannot leave an orphan URL), the sitemap array, and `.gitignore`.
+  `build.mjs` (so a rename cannot leave an orphan URL), the `pages` list (the sitemap and llms.txt both read it), and `.gitignore`.
   `public/timeline/` was committed as build output once because the third was missed.
 - **`public/` is generated except** `assets/`, `robots.txt` and `sitemap.xml`, which are
   committed. JS and CSS edits are live on refresh; `.mjs` changes need a rebuild.

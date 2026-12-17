@@ -205,6 +205,40 @@ test('the sitemap lists only pages that exist', async () => {
   }
 });
 
+test('llms.txt links only to pages and files the build made, and lists every note', async () => {
+  const text = await readFile(join(OUT, 'llms.txt'), 'utf8');
+  assert.match(text, /^# PC 2\.0 Wiki\n\n> /, 'an H1, then the blockquote summary (llmstxt.org)');
+  assert.doesNotMatch(text, /\[\[/, 'no raw wikilink');
+
+  const urls = [...text.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)].map((m) => new URL(m[1]));
+  const site = urls.filter((url) => url.hostname === 'pc20-wiki.vercel.app');
+  const missing = [];
+  for (const url of site) {
+    const path = url.pathname.replace(/^\//, '');
+    if (path.startsWith('api/')) continue; // a function, checked by search-api.test.mjs
+    if (path === '' || path.endsWith('/')) {
+      if (!pages.has(path || '/')) missing.push(url.href);
+    } else {
+      await readFile(join(OUT, path)).catch(() => missing.push(url.href));
+    }
+  }
+  assert.deepEqual(missing, []);
+
+  // Every note once, and nothing the site does not publish as a note.
+  const notes = site.filter((url) => url.pathname.startsWith('/notes/')).map((url) => url.pathname);
+  assert.equal(new Set(notes).size, notes.length, 'no note listed twice');
+  assert.equal(notes.length, noteCount, 'every note is listed');
+});
+
+test('llms-full.txt carries every note, with no open questions and no raw wikilinks', async () => {
+  const text = await readFile(join(OUT, 'llms-full.txt'), 'utf8');
+  const heads = [...text.matchAll(/^<!-- (\S+) \| type: /gm)].map((m) => new URL(m[1]).pathname);
+  assert.equal(heads.length, noteCount);
+  for (const path of heads) assert.ok(pages.has(path.replace(/^\//, '')), `${path} exists`);
+  assert.doesNotMatch(text, /\[\[/);
+  assert.doesNotMatch(text, /^## Open questions/im);
+});
+
 test('a broken note fails the build instead of being published', async () => {
   const content = await mkdtemp(join(tmpdir(), 'pc20-broken-'));
   const { writeFile, mkdir } = await import('node:fs/promises');
