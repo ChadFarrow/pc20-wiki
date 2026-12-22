@@ -18,7 +18,8 @@
  * A timestamp plays in the page, in one shared player docked at the bottom, rather
  * than navigating to the MP3. The link stays a real link to `<mp3>#t=<seconds>`, so
  * a modified click (new tab, new window) and a page with no JavaScript still work.
- * mp3s.nashownotes.com answers range requests, which is what lets the player seek
+ * files.curry.com answers range requests (mp3s.nashownotes.com, in the links of E1-E278,
+ * redirects to it), which is what lets the player seek
  * into a two-hour file without downloading it first.
  *
  * A row opens, on a click anywhere but its timestamp, into the passage around the

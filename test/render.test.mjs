@@ -139,6 +139,12 @@ test('a moment with a timestamp deep-links into the audio at that second', () =>
   assert.match(html, />1:04:00</);
 });
 
+test('an episode on the new file host links there, at the same second', () => {
+  const fixture = mentionsFixture();
+  fixture.episodes[0].audioUrl = 'https://files.curry.com/PC20-279-2026-12-04-Final.mp3';
+  assert.match(mentionsSection(fixture), /href="https:\/\/files\.curry\.com\/PC20-279-2026-12-04-Final\.mp3#t=3840"/);
+});
+
 test('a moment with no timestamp gets no fragment and no stamp', () => {
   const html = mentionsSection({
     total: 1,

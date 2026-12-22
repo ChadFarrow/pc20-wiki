@@ -88,6 +88,9 @@ if limit 900 "$NODE" scripts/fetch-captions.mjs > /tmp/pc20-refresh-captions.log
   # A stub that became a transcript changes no count, so name it separately.
   healed=$(sed -n 's/^retried [0-9]* stub(s): \([1-9][0-9]*\) now have a transcript.*/\1/p' /tmp/pc20-refresh-captions.log)
   [ -n "$healed" ] && log "captions: ${healed} stub(s) now have a transcript"
+  # An old episode still without a transcript is a fault, so it is said every week.
+  overdue=$(grep '^overdue: ' /tmp/pc20-refresh-captions.log)
+  [ -n "$overdue" ] && log "captions: ${overdue}"
 else
   log "captions not refreshed: $(tail -1 /tmp/pc20-refresh-captions.log)"
   exit 1
