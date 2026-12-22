@@ -342,7 +342,8 @@ test('a note the show discussed lists the episodes it came up on', async () => {
 
   const newest = Math.max(...episodes);
   assert.match(section, new RegExp(`E${newest}\\b`));
-  assert.match(section, /mp3s\.nashownotes\.com/);
+  // The link is the episode's own, on whichever of the show's two file hosts it has.
+  assert.ok(section.includes(`href="${doc.episodes[newest].a}`), `E${newest} has no link to its audio`);
 });
 
 test('a note with both curated and transcript mentions shows both labels', async () => {
@@ -599,6 +600,14 @@ test('every episode read from pc20-archive is searchable, and the page says wher
   if (coverage.archived?.length) {
     assert.match(html, /href="https:\/\/github\.com\/ChadFarrow\/pc20-archive\/blob\/main\/captions\/README\.md">pc20-archive</);
   }
+});
+
+test('an episode keeps the file host it was published on, old or new', async () => {
+  // Published links do not change, so these three may be named.
+  const { episodes } = JSON.parse(await readFile(join(ROOT, 'data', 'transcripts', 'index.json'), 'utf8'));
+  assert.equal(episodes[118].a, 'https://mp3s.nashownotes.com/PC20-118-2023-01-20-Final.mp3');
+  assert.equal(episodes[279].a, 'https://files.curry.com/PC20-279-2026-12-04-Final.mp3');
+  assert.equal(episodes[280].a, 'https://files.curry.com/PC20-280-2026-12-11-Final.mp3');
 });
 
 test('the transcripts page is reachable from every page', () => {

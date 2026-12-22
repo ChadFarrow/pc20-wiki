@@ -42,13 +42,24 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(
   arg('captions') ?? arg('out') ?? process.env.PC20_CAPTIONS ?? join(ROOT, 'captions'),
 );
-const HOST = 'https://mp3s.nashownotes.com';
+/**
+ * The show moved its files here from mp3s.nashownotes.com in December 2026. The old
+ * host still redirects, and the episode list keeps it in the links of E1-E278.
+ */
+const HOST = 'https://files.curry.com';
 const ARCHIVE = 'https://chadfarrow.github.io/pc20-archive/captions';
 const ARCHIVE_DIR = join(OUT, 'archive');
 const EPISODES = sourcePath(ROOT, 'episodes', 'PC20_TIMELINE_EPISODES', '../pc20-timeline/data/episodes.json');
 
 /** A request that stalls must not hang an unattended run for ever. */
 const REQUEST_TIMEOUT_MS = 30_000;
+
+/** How old an episode may be with no transcript before the run names it. */
+const OVERDUE_DAYS = 10;
+
+async function episodeList() {
+  return JSON.parse(await readFile(EPISODES, 'utf8')).episodes;
+}
 
 /**
  * The newest episode to ask for.
@@ -61,8 +72,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
 async function lastEpisode() {
   if (arg('to')) return Number(arg('to'));
   try {
-    const { episodes } = JSON.parse(await readFile(EPISODES, 'utf8'));
-    return Math.max(...episodes.map((episode) => episode.number));
+    return Math.max(...(await episodeList()).map((episode) => episode.number));
   } catch (err) {
     throw new Error(
       `cannot tell the newest episode: ${tilde(EPISODES)} unreadable (${err.code ?? err.message}) — pass --to <n>`,
@@ -255,10 +265,26 @@ async function report() {
   console.log(`${files.length} file(s) in ${tilde(OUT)}, ${files.length - stubs.length} usable`);
   if (stubs.length) console.log(`still processing: ${stubs.join(', ')}`);
 
-  const { archived, stubs: open, duplicates } = collectCaptions(await readCache(OUT), await readCache(ARCHIVE_DIR));
+  const { archived, stubs: open, duplicates, candidates } = collectCaptions(
+    await readCache(OUT),
+    await readCache(ARCHIVE_DIR),
+  );
   if (archived.length) console.log(`read from pc20-archive instead: ${archived.join(', ')}`);
   const unsearchable = [...open, ...duplicates].sort((a, b) => a - b);
   if (unsearchable.length) console.log(`no usable transcript anywhere: ${unsearchable.join(', ')}`);
+
+  // refresh-episodes.sh copies this line to its log. An absent file, a stub and a
+  // failed request all end here, so none of them can keep an episode off the site
+  // without a word.
+  const readable = new Set(candidates.map((cue) => cue.episode));
+  const cutoff = new Date(Date.now() - OVERDUE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const overdue = (await episodeList().catch(() => [])).filter(
+    (episode) => episode.date < cutoff && !readable.has(episode.number),
+  );
+  if (overdue.length) {
+    const names = overdue.map((episode) => `E${episode.number} (${episode.date})`).join(', ');
+    console.log(`overdue: no transcript after ${OVERDUE_DAYS} days for ${names}`);
+  }
 
   // A short cache looks exactly like a complete one once the loop has stopped
   // at LAST. If the highest usable episode IS the ceiling, the show may well

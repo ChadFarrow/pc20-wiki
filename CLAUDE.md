@@ -32,7 +32,7 @@ The site is four things layered:
 ```sh
 npm run build            # compile content/ → public/. This is what deploys.
 npm run build:strict     # warnings fatal (same as lint:notes)
-npm test                 # node --test — 309 tests, ~5s
+npm test                 # node --test — 314 tests, ~5s
 npm run serve            # http://127.0.0.1:8088
 npm run check:browser    # headless Chrome against the built site
 npm run sync             # mirror the vault into content/ (needs the vault)
@@ -471,7 +471,7 @@ keeps its committed text, so a half-filled cache cannot delete from the live sea
 built on first use), seeking once `loadedmetadata` fires for a new file — a seek before that
 is lost. `play()` is called inside the click so browsers count it as the reader's gesture.
 The link stays a real `href` to `<mp3>#t=<s>`: a modified click (new tab) and a page with no
-JavaScript still get the file. It depends on `mp3s.nashownotes.com` answering range requests
+JavaScript still get the file. It depends on `files.curry.com` answering range requests
 (`206`), which it does; `browser-check` asserts the seek lands on the clicked second.
 
 **Caption text reaches the page only through `textContent`.** It contains `<`, `&` and
@@ -502,7 +502,10 @@ agent (installed with the publish agent by `scripts/install-agent.sh`):
 
 It never builds or publishes. `auto-publish.sh` runs every generator on every pass, so the
 new episode reaches the mentions and the transcript search within 15 minutes of arriving
-here. Log: `~/Library/Logs/pc20-wiki-episodes.log`; quiet runs log nothing.
+here. Log: `~/Library/Logs/pc20-wiki-episodes.log`; quiet runs log nothing, but an episode older than
+10 days with no usable transcript is named every week (`overdue:`, from `fetch-captions.mjs`). It
+can name only what the episode list holds: E279 and E280 were missing from the list itself, because
+`pc20-timeline` refused the new file host until 2026-12-22.
 
 **It is separate from `auto-publish.sh` because it uses the network.** It talks to two
 remote servers, and either can stall; `auto-publish.sh` holds a lock while it runs, so a stall
@@ -600,8 +603,11 @@ They were not, and the section that said so is what the transcript tier replaced
   was a deliberate change of policy, made by the owner on 2026-09-26: the full text is now
   readable in the public repo. The show serves the same text publicly already.
 - **Fetched by a launchd agent now, Fridays at 22:00** — see *New episodes arrive on their own*.
+  The show moved its files from `mp3s.nashownotes.com` to `files.curry.com` in December 2026. The
+  old host redirects, E1–E278 keep it in their audio links, and E279 on have the new one: do not
+  rewrite the old links, and never test an audio link for one host only.
   `npm run fetch:captions` fills the cache from
-  `https://mp3s.nashownotes.com/PC20-<NN>-Captions.srt` (single digits zero-padded — `PC20-7`
+  `https://files.curry.com/PC20-<NN>-Captions.srt` (single digits zero-padded — `PC20-7`
   is a 404, `PC20-07` is not), skipping what is present **and usable** — a stub is asked for
   again, and the run says how many cleared; `--force` refetches everything. Then it asks
   pc20-archive for every episode still without a usable transcript, into `captions/archive/`
